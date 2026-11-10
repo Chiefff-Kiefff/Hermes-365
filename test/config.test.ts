@@ -42,7 +42,9 @@ describe("config", () => {
 describe("itemPath", () => {
   it("builds Graph drive paths", () => {
     expect(itemPath({})).toBe("/me/drive/root");
-    expect(itemPath({ path: "/Docs/A B.docx" })).toBe("/me/drive/root:/Docs/A%20B.docx:");
+    expect(itemPath({ path: "/Docs/A B.docx" })).toBe("/me/drive/root:/Docs/A%20B.docx");
+    expect(itemPath({ path: "Docs" }, "/children")).toBe("/me/drive/root:/Docs:/children");
+    expect(itemPath({}, "/children")).toBe("/me/drive/root/children");
     expect(itemPath({ driveId: "d1", itemId: "i/1" })).toBe("/drives/d1/items/i%2F1");
     expect(itemPath({ url: "https://contoso.sharepoint.com/x?y=1" })).toMatch(/^\/shares\/u!aHR0cHM6Ly9jb250b3NvLnNoYXJlcG9pbnQuY29tL3g_eT0x\/driveItem$/);
   });

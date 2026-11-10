@@ -28,17 +28,21 @@ const itemRef = {
   url: z.string().url().optional().describe("A OneDrive/SharePoint sharing link or file URL"),
 };
 
-/** Resolve a drive item reference into a Graph path (e.g. /drives/{d}/items/{i}). */
-export function itemPath(a: { driveId?: string; itemId?: string; path?: string; url?: string }): string {
+/**
+ * Resolve a drive item reference into a Graph path, optionally followed by a sub-resource
+ * such as "/children" or "/content" (e.g. /me/drive/root:/Docs/a.txt:/content).
+ */
+export function itemPath(a: { driveId?: string; itemId?: string; path?: string; url?: string }, suffix = ""): string {
   if (a.url) {
     const encoded = "u!" + Buffer.from(a.url).toString("base64").replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-");
-    return `/shares/${encoded}/driveItem`;
+    return `/shares/${encoded}/driveItem${suffix}`;
   }
   const drive = a.driveId ? `/drives/${seg(a.driveId)}` : "/me/drive";
-  if (a.itemId) return `${drive}/items/${seg(a.itemId)}`;
+  if (a.itemId) return `${drive}/items/${seg(a.itemId)}${suffix}`;
   const p = (a.path ?? "").replace(/^\/+|\/+$/g, "");
-  if (!p) return `${drive}/root`;
-  return `${drive}/root:/${p.split("/").map(encodeURIComponent).join("/")}:`;
+  if (!p) return `${drive}/root${suffix}`;
+  const encoded = p.split("/").map(encodeURIComponent).join("/");
+  return suffix ? `${drive}/root:/${encoded}:${suffix}` : `${drive}/root:/${encoded}`;
 }
 
 export async function searchQuery(ctx: ToolContext, entityTypes: string[], queryString: string, size: number, from: number, fields?: string[]) {
@@ -85,7 +89,7 @@ export const fileTools: ToolDef<any>[] = [
     async handler(a, { graph }) {
       const page = a.cursor
         ? await graph.get(a.cursor)
-        : await graph.get(`${itemPath(a)}/children`, { $top: a.top, $select: ITEM_SELECT, $orderby: "name" });
+        : await graph.get(itemPath(a, "/children"), { $top: a.top, $select: ITEM_SELECT, $orderby: "name" });
       return { items: page.value.map(shapeItem), nextCursor: nextCursor(page) };
     },
   }),
@@ -198,10 +202,9 @@ export const fileTools: ToolDef<any>[] = [
       conflictBehavior: z.enum(["replace", "fail", "rename"]).default("fail"),
     },
     async handler(a, { graph }) {
-      const target = itemPath({ driveId: a.driveId, path: a.path });
       const item = await graph.request({
         method: "PUT",
-        path: `${target}/content`,
+        path: itemPath({ driveId: a.driveId, path: a.path }, "/content"),
         query: { "@microsoft.graph.conflictBehavior": a.conflictBehavior },
         body: new TextEncoder().encode(a.content),
         headers: { "content-type": "text/plain; charset=utf-8" },
@@ -221,7 +224,7 @@ export const fileTools: ToolDef<any>[] = [
       name: z.string().min(1),
     },
     async handler(a, { graph }) {
-      const item = await graph.post(`${itemPath({ driveId: a.driveId, path: a.parentPath })}/children`, {
+      const item = await graph.post(itemPath({ driveId: a.driveId, path: a.parentPath }, "/children"), {
         name: a.name,
         folder: {},
         "@microsoft.graph.conflictBehavior": "fail",

@@ -51,6 +51,8 @@ export class GraphClient {
     for (const [k, v] of Object.entries(query ?? {})) {
       if (v !== undefined && v !== "") u.searchParams.set(k, String(v));
     }
+    // URLSearchParams encodes spaces as "+", which OData parsers can misread; use %20.
+    u.search = u.searchParams.toString().replace(/\+/g, "%20");
     return u.toString();
   }
 
