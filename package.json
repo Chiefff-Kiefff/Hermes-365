@@ -1,0 +1,36 @@
+{
+  "name": "hermes-365",
+  "version": "1.0.0",
+  "description": "Microsoft 365 MCP server with per-user Entra ID OAuth (On-Behalf-Of) for agent gateways such as Bifrost",
+  "type": "module",
+  "main": "dist/index.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "mock": "tsx testenv/mock/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "jose": "^6.2.17",
+    "mammoth": "^1.13.0",
+    "pino": "^10.4.0",
+    "unpdf": "^1.9.1",
+    "zod": "3.25"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
+  }
+}
