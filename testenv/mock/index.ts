@@ -28,6 +28,12 @@ export async function createMock(opts: { baseUrl: string; apps: MockApp[]; acces
     entra.events.length = 0;
     res.json({ ok: true });
   });
+  app.post("/_mock/revoke", express.json(), (req, res) => {
+    const u = USERS.find((x) => x.upn === req.body?.user || x.oid === req.body?.user);
+    if (!u) return void res.status(404).json({ error: "unknown user" });
+    entra.revoke(u.oid);
+    res.json({ ok: true, oid: u.oid });
+  });
   // Convenience for scripted tests: mint a token as if the user signed in to `client` for `scope`.
   app.post("/_mock/token", express.json(), async (req, res) => {
     const { user, scope, appOnly } = req.body ?? {};

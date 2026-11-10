@@ -1,0 +1,6 @@
+node_modules
+dist
+.git
+testenv/.state
+*.pem
+.env

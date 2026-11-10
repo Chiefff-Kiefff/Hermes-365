@@ -395,3 +395,30 @@ describe("read-only mode", () => {
     }
   });
 });
+
+describe("session revocation", () => {
+  it("drops the cached Graph token on 401, then requires re-authentication", async () => {
+    const token = await env.token("bob@contoso.test");
+    const c = await env.client(token);
+    expect((await env.call(c, "get_me")).email).toBe("bob@contoso.test"); // OBO token now cached
+    await new Promise((r) => setTimeout(r, 1100));
+    await fetch(`${env.mockUrl}/_mock/revoke`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ user: "bob@contoso.test" }),
+    });
+    // Cached Graph token is rejected -> Hermes invalidates and re-exchanges -> OBO refuses.
+    const r = await env.call(c, "get_me");
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/AADSTS50173[\s\S]*re-authenticate/);
+    // Next request: the pre-flight exchange fails at the HTTP layer with 401 invalid_token,
+    // which tells the gateway to refresh / re-prompt the user.
+    const raw = await rpc(token, { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "get_me", arguments: {} } });
+    expect(raw.status).toBe(401);
+    expect(raw.headers.get("www-authenticate")).toContain('error="invalid_token"');
+    // A freshly issued token (new sign-in) works again.
+    await new Promise((r) => setTimeout(r, 1100));
+    const c2 = await env.client(await env.token("bob@contoso.test"));
+    expect((await env.call(c2, "get_me")).email).toBe("bob@contoso.test");
+  });
+});

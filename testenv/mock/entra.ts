@@ -62,6 +62,8 @@ export class MockEntra {
   private readonly codes = new Map<string, CodeGrant>();
   private readonly refreshTokens = new Map<string, { user: MockUser; clientId: string; scope: string }>();
   readonly events: { type: string; detail: Record<string, unknown> }[] = [];
+  /** oid -> epoch seconds; tokens issued before this are revoked ("revoke sessions"). */
+  private readonly revokedAt = new Map<string, number>();
 
   constructor(public readonly opts: EntraOptions) {}
 
@@ -145,6 +147,18 @@ export class MockEntra {
   async verify(token: string) {
     const jwks = createLocalJWKSet({ keys: [this.publicJwk] });
     return (await jwtVerify(token, jwks)).payload;
+  }
+
+  /** Simulate an admin "Revoke sessions" / password reset for a user. */
+  revoke(oid: string) {
+    this.revokedAt.set(oid, Math.floor(Date.now() / 1000));
+    for (const [k, v] of this.refreshTokens) if (v.user.oid === oid) this.refreshTokens.delete(k);
+    this.events.push({ type: "revoke", detail: { oid } });
+  }
+
+  isRevoked(oid: unknown, iat: unknown): boolean {
+    const t = this.revokedAt.get(String(oid));
+    return t !== undefined && Number(iat ?? 0) < t;
   }
 
   router(): Router {
@@ -261,6 +275,9 @@ export class MockEntra {
           }
           const user = USERS.find((u) => u.oid === payload.oid);
           if (!user) return fail(400, "invalid_grant", "AADSTS50034: user not found");
+          if (this.isRevoked(user.oid, payload.iat)) {
+            return fail(400, "invalid_grant", "AADSTS50173: The provided grant has expired due to it being revoked, a fresh auth token is needed.");
+          }
           if (user.tid !== req.params.tenant) {
             return fail(400, "invalid_request", "AADSTS50020: OBO must be performed against the user's home tenant");
           }

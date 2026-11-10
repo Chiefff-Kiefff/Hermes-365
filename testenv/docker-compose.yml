@@ -1,0 +1,78 @@
+# Hermes 365 end-to-end test environment:
+#   mock-m365  - mock Entra ID (OAuth/OIDC/OBO) + mock Microsoft Graph   :9000
+#   hermes     - the Hermes 365 MCP server (built from this repo)        :8081
+#   bifrost    - real Bifrost gateway with Hermes as a per_user_oauth MCP :8080
+#   tester     - runs the scripted end-to-end checks (profile "test")
+#
+# Each service listens on the same port inside and outside docker, so with
+#   127.0.0.1 mock-m365 hermes bifrost
+# in /etc/hosts you can also drive the flow from a browser on the host.
+name: hermes365-testenv
+
+x-ids: &ids
+  HERMES_CLIENT_ID: 00000000-0000-4000-8000-00000000c1d0
+  HERMES_CLIENT_SECRET: mock-secret
+
+services:
+  mock-m365:
+    build: { context: .., dockerfile: testenv/Dockerfile.mock, args: { NODE_IMAGE: "${NODE_IMAGE:-node:22-alpine}" } }
+    image: hermes365-mock:local
+    environment:
+      <<: *ids
+      PORT: "9000"
+      MOCK_BASE_URL: http://mock-m365:9000
+      MOCK_REDIRECT_URIS: http://bifrost:8080/api/oauth/callback,http://localhost:8080/api/oauth/callback
+    ports: ["9000:9000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/healthz"]
+      interval: 3s
+      retries: 20
+
+  hermes:
+    build: { context: .., dockerfile: Dockerfile, args: { NODE_IMAGE: "${NODE_IMAGE:-node:22-alpine}" } }
+    image: hermes365:local
+    environment:
+      PORT: "8081"
+      PUBLIC_BASE_URL: http://hermes:8081
+      ENTRA_TENANT_ID: 11111111-1111-4111-8111-111111111111
+      ENTRA_CLIENT_ID: 00000000-0000-4000-8000-00000000c1d0
+      ENTRA_CLIENT_SECRET: mock-secret
+      ENTRA_AUTHORITY_HOST: http://mock-m365:9000
+      GRAPH_BASE_URL: http://mock-m365:9000/graph/v1.0
+      LOG_LEVEL: info
+    ports: ["8081:8081"]
+    depends_on:
+      mock-m365: { condition: service_healthy }
+
+  bifrost:
+    image: maximhq/bifrost:${BIFROST_TAG:-latest}
+    environment:
+      <<: *ids
+      APP_PORT: "8080"
+      BIFROST_ENCRYPTION_KEY: hermes365-testenv-encryption-key-32b
+      BIFROST_EXTERNAL_URL: http://bifrost:8080
+      BIFROST_ADMIN_USERNAME: admin
+      BIFROST_ADMIN_PASSWORD: hermes-testenv-admin
+    volumes:
+      - ./bifrost/config.json:/app/data/config.json:ro
+      # Local pricing catalog keeps the test env hermetic (no call to the public catalog).
+      - ./bifrost/pricing.json:/app/pricing.json:ro
+      - ./bifrost/model-parameters.json:/app/model-parameters.json:ro
+    ports: ["8080:8080"]
+    depends_on:
+      hermes: { condition: service_started }
+
+  tester:
+    profiles: ["test"]
+    image: hermes365-mock:local
+    environment:
+      MOCK_URL: http://mock-m365:9000
+      HERMES_URL: http://hermes:8081
+      BIFROST_URL: http://bifrost:8080
+      BIFROST_ADMIN_USERNAME: admin
+      BIFROST_ADMIN_PASSWORD: hermes-testenv-admin
+    command: ["npx", "tsx", "testenv/e2e/bifrost-e2e.ts"]
+    volumes:
+      - ./e2e:/app/testenv/e2e:ro
+    depends_on:
+      bifrost: { condition: service_started }

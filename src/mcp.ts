@@ -32,7 +32,11 @@ export function describeError(err: unknown): string {
             : "";
     return `Microsoft Graph error ${err.status} ${err.code}: ${err.message}${hint}${err.requestId ? ` [request-id ${err.requestId}]` : ""}`;
   }
-  if (err instanceof OboError) return err.message;
+  if (err instanceof OboError) {
+    return err.requiresReauth
+      ? `${err.message}. The user's Microsoft 365 sign-in has expired or was revoked; they must re-authenticate (the gateway will prompt on the next call).`
+      : err.message;
+  }
   return `Error: ${(err as Error)?.message ?? String(err)}`;
 }
 

@@ -34,6 +34,8 @@ export class GraphClient {
     private readonly getToken: () => Promise<string>,
     private readonly log: Logger,
     private readonly fetchImpl: typeof fetch = fetch,
+    /** Called once when Graph rejects the token (401) so a fresh one can be obtained. */
+    private readonly onUnauthorized?: () => void,
   ) {}
 
   url(path: string, query?: GraphRequest["query"]): string {
@@ -70,6 +72,7 @@ export class GraphClient {
     const method = req.method ?? "GET";
     const isBinaryBody = req.body instanceof Uint8Array || typeof req.body === "string";
 
+    let reauthed = false;
     for (let attempt = 1; ; attempt++) {
       const token = await this.getToken();
       const headers: Record<string, string> = {
@@ -113,6 +116,14 @@ export class GraphClient {
         continue;
       }
 
+      if (res.status === 401 && this.onUnauthorized && !reauthed) {
+        // Cached token revoked/expired early (e.g. continuous access evaluation): re-exchange once.
+        reauthed = true;
+        this.onUnauthorized();
+        await res.body?.cancel().catch(() => {});
+        this.log.info({ url: redact(url) }, "Graph returned 401; refreshing On-Behalf-Of token");
+        continue;
+      }
       const requestId = res.headers.get("request-id") ?? undefined;
       if (!res.ok) {
         const json = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };

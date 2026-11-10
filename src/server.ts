@@ -129,7 +129,7 @@ export function createApp({ cfg, log, validator, obo, fetchImpl }: AppDeps) {
       }
     }
 
-    const graph = new GraphClient(cfg, () => oboClient.getGraphToken(user), log, fetchImpl);
+    const graph = new GraphClient(cfg, () => oboClient.getGraphToken(user), log, fetchImpl, () => oboClient.invalidate(user));
     const server = buildMcpServer(cfg, user, graph, log);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => {

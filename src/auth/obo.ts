@@ -41,8 +41,17 @@ export class OboClient {
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
+  private cacheKey(user: UserContext): string {
+    return createHash("sha256").update(user.assertion).digest("base64url");
+  }
+
+  /** Drop the cached Graph token for this caller (e.g. after Graph rejected it). */
+  invalidate(user: UserContext): void {
+    this.cache.delete(this.cacheKey(user));
+  }
+
   async getGraphToken(user: UserContext): Promise<string> {
-    const key = createHash("sha256").update(user.assertion).digest("base64url");
+    const key = this.cacheKey(user);
     const hit = this.cache.get(key);
     if (hit && hit.expiresAt - SKEW_MS > Date.now()) return hit.accessToken;
 

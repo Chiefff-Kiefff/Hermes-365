@@ -1,0 +1,62 @@
+{
+  "$schema": "https://www.getbifrost.ai/schema",
+  "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+  "governance": {
+    "auth_config": {
+      "is_enabled": true,
+      "admin_username": "env.BIFROST_ADMIN_USERNAME",
+      "admin_password": "env.BIFROST_ADMIN_PASSWORD",
+      "disable_auth_on_inference": true
+    }
+  },
+  "client": {
+    "mcp_external_client_url": "env.BIFROST_EXTERNAL_URL",
+    "mcp_enable_temp_token_auth": true,
+    "enforce_auth_on_inference": false,
+    "enable_logging": true
+  },
+  "config_store": {
+    "enabled": true,
+    "type": "sqlite",
+    "config": {
+      "path": "./config.db"
+    }
+  },
+  "framework": {
+    "pricing": {
+      "pricing_url": "file:///app/pricing.json",
+      "pricing_sync_interval": 86400,
+      "live_models_sync_interval": 0,
+      "model_parameters_url": "file:///app/model-parameters.json"
+    }
+  },
+  "mcp": {
+    "client_configs": [
+      {
+        "name": "hermes365",
+        "connection_type": "http",
+        "connection_string": "http://hermes:8081/mcp",
+        "auth_type": "per_user_oauth",
+        "oauth_config": {
+          "client_id": "env.HERMES_CLIENT_ID",
+          "client_secret": "env.HERMES_CLIENT_SECRET",
+          "authorize_url": "http://mock-m365:9000/11111111-1111-4111-8111-111111111111/oauth2/v2.0/authorize",
+          "token_url": "http://mock-m365:9000/11111111-1111-4111-8111-111111111111/oauth2/v2.0/token",
+          "scopes": [
+            "api://00000000-0000-4000-8000-00000000c1d0/access_as_user",
+            "offline_access"
+          ]
+        },
+        "tools_to_execute": [
+          "*"
+        ]
+      }
+    ],
+    "tool_manager_config": {
+      "oauth_private_allowlist": [
+        "mock-m365",
+        "hermes"
+      ]
+    }
+  }
+}

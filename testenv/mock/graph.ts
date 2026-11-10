@@ -194,6 +194,7 @@ export class MockGraph {
       try {
         const p = await this.entra.verify(m[1]);
         if (p.aud !== "https://graph.microsoft.com") throw new Error("Invalid audience");
+        if (this.entra.isRevoked(p.oid, p.iat)) throw new Error("Lifetime validation failed, the token is revoked (CAE).");
         const user = USERS.find((u) => u.oid === p.oid);
         if (!user) throw new Error("unknown user");
         (req as any).user = user;

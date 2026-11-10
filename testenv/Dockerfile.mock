@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+ARG NODE_IMAGE=node:22-alpine
+FROM ${NODE_IMAGE}
+WORKDIR /app
+COPY package.json package-lock.json ./
+# Optional: pass a corporate/proxy CA with `--secret id=extra_ca,src=ca.crt`
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    npm ci --no-audit --no-fund
+COPY tsconfig.json vitest.config.ts ./
+COPY src ./src
+COPY test ./test
+COPY testenv/mock ./testenv/mock
+COPY testenv/e2e ./testenv/e2e
+EXPOSE 9000
+CMD ["npx", "tsx", "testenv/mock/index.ts"]
