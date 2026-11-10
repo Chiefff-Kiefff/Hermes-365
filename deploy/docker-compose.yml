@@ -1,0 +1,18 @@
+# Production example: Hermes 365 behind your TLS reverse proxy / ingress.
+# Bifrost only needs to reach https://<hermes-host>/mcp; Hermes needs outbound
+# HTTPS to login.microsoftonline.com and graph.microsoft.com.
+services:
+  hermes:
+    image: ghcr.io/your-org/hermes-365:1.0.0   # or build: ..
+    restart: unless-stopped
+    init: true
+    env_file: ../.env
+    environment:
+      TRUST_PROXY: "1"
+    ports:
+      - "127.0.0.1:8080:8080"   # expose via your reverse proxy only
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      replicas: 1   # stateless; scale horizontally behind a load balancer

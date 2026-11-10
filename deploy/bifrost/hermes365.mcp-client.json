@@ -1,0 +1,23 @@
+{
+  "mcp": {
+    "client_configs": [
+      {
+        "name": "hermes365",
+        "connection_type": "http",
+        "connection_string": "https://hermes.contoso.com/mcp",
+        "auth_type": "per_user_oauth",
+        "oauth_config": {
+          "client_id": "env.HERMES_ENTRA_CLIENT_ID",
+          "client_secret": "env.HERMES_ENTRA_CLIENT_SECRET",
+          "authorize_url": "https://login.microsoftonline.com/<TENANT_ID>/oauth2/v2.0/authorize",
+          "token_url": "https://login.microsoftonline.com/<TENANT_ID>/oauth2/v2.0/token",
+          "scopes": ["api://<CLIENT_ID>/access_as_user", "offline_access"]
+        },
+        "tools_to_execute": ["*"]
+      }
+    ]
+  },
+  "client": {
+    "mcp_external_client_url": "https://bifrost.contoso.com"
+  }
+}
