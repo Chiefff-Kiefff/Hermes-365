@@ -1,4 +1,4 @@
-# Hermes 365
+# User 365 MCP
 
 A Microsoft 365 MCP server that gives AI agents access to each user's **own** Outlook mail, calendar, OneDrive/SharePoint files, Teams chats and channels, and people directory, like the Claude, ChatGPT and Copilot Microsoft 365 connectors do. It runs behind an MCP gateway such as **Bifrost**, which handles **per-user OAuth**.
 
